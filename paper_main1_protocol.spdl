@@ -1,0 +1,156 @@
+
+hashfunction H;
+function XOR;
+function CON;                                   // concatenation operator
+
+protocol COM(UD, CN, UAV)
+{
+    role UD
+    {
+        // User Device secrets and random numbers
+        const Su, Ru, a1, a2, Pk, phiu, STu: Nonce;
+        var STUAV: Nonce;
+
+        // Authentication parameters
+        macro Ru1 = H(CON(Ru, STu));
+        macro Au4 = XOR(Ru1, CON(a1, Ru));
+        macro Au5 = H(CON(a2, Pk, Ru, phiu));
+        macro Au6 = H(CON(Ru1, Au4, Au5));
+        macro Sig1 = H(XOR(Au6,
+                     XOR(CON(STu, a1),
+                         CON(a2, Ru))));
+
+        // Message M1
+        send_1(UD, CN, (Su, Au4, Au5, Sig1, STu));
+
+        // Message M4
+        read_4(CN, UD, H(CON(Ru, Su, STUAV, Pk)));
+
+        // Security Claims
+        claim_UD1(UD, Secret, a1);
+        claim_UD2(UD, Secret, a2);
+      claim_UD6(UD, Secret, Au6);
+        claim_UD3(UD, Niagree);
+        claim_UD4(UD, Nisynch);
+        claim_UD5(UD, Alive);
+  
+    }
+
+    role CN
+    {
+        // Shared credentials
+        const Su, Ru, Pk, phiu: Nonce;
+        const Sd, Rd, Ap, SCN, RCN: Nonce;
+
+        // CN generated parameters
+        const c1, STCN, STUAV: Nonce;
+
+        // Variables extracted from messages
+        var STu, a1, a2: Nonce;
+        var STd, Datad: Nonce;
+
+        // Verification of M1
+
+        macro Ru1CN = H(CON(Ru, STu));
+        macro Au4CN = XOR(Ru1CN, CON(a1, Ru));
+        macro Au5CN = H(CON(a2, Pk, Ru, phiu));
+        macro Au6CN = H(CON(Ru1CN, Au4CN, Au5CN));
+        macro Sig1CN = H(XOR(Au6CN,
+                       XOR(CON(STu, a1),
+                           CON(a2, Ru))));
+
+        read_1(UD, CN, (Su, Au4CN, Au5CN, Sig1CN, STu));
+
+        // Generation of M2
+
+        macro CN1 = H(CON(Rd, SCN, RCN, Ap, STCN));
+        macro CN2 = H(CON(c1, RCN, CN1));
+        macro CN3 = XOR(CN1, CON(c1, STCN));
+        macro Sig2 = H(XOR(CN2,
+                     H(CON(CN1, CN3, STCN, c1))));
+
+        send_2(CN, UAV, (CN3, Sig2, SCN, STCN));
+
+        // Verification of M3
+
+        macro U1CN = H(CON(Rd, Sd, Ap, STd));
+        macro U2CN = XOR(U1CN, CON(a2, STd));
+        macro U3CN = H(CON(a2, U1CN, U2CN, Rd, STd));
+        macro U4CN = XOR(U3CN, Datad);
+        macro Sig3CN = H(CON(a2,
+                             U1CN,
+                             XOR(U2CN, STd),
+                             U3CN));
+
+        read_3(UAV, CN, (U2CN, U4CN, Sig3CN, Sd, STd));
+
+        // Messages M4 and M5
+
+        send_4(CN, UD, H(CON(Ru, Su, STUAV, Pk)));
+        send_5(CN, UAV, H(CON(Rd, Sd, STd)));
+
+        // Security Claims
+
+        claim_CN1(CN, Secret, Datad);
+        claim_CN2(CN, Secret, c1);
+        claim_CN3(CN, Niagree);
+        claim_CN4(CN, Nisynch);
+        claim_CN5(CN, Alive);
+        claim_CN6(CN, Secret, CN2);
+    }
+
+    role UAV
+    {
+        // UAV credentials
+        const Sd, Rd, Ap: Nonce;
+        const Datad, STd: Nonce;
+
+        // Shared parameters
+        const a2, RCN: Nonce;
+
+        // Variables obtained from CN
+        var SCN, STCN, c1: Nonce;
+
+        // Verification of M2
+
+        macro CN1UAV = H(CON(Rd, SCN, RCN, Ap, STCN));
+        macro CN3UAV = XOR(CN1UAV, CON(c1, STCN));
+        macro CN2UAV = H(CON(c1, RCN, CN1UAV));
+
+        macro Sig2UAV = H(XOR(CN2UAV,
+                        H(CON(CN1UAV,
+                              CN3UAV,
+                              STCN,
+                              c1))));
+
+        read_2(CN, UAV, (CN3UAV, Sig2UAV, SCN, STCN));
+
+        // Generation of M3
+
+        macro U1 = H(CON(Rd, Sd, Ap, STd));
+        macro U2 = XOR(U1, CON(a2, STd));
+        macro U3 = H(CON(a2, U1, U2, Rd, STd));
+        macro U4 = XOR(U3, Datad);
+
+        macro Sig3 = H(CON(a2,
+                           U1,
+                           XOR(U2, STd),
+                           U3));
+
+        send_3(UAV, CN, (U2, U4, Sig3, Sd, STd));
+
+        // Verification of M5
+
+        read_5(CN, UAV, H(CON(Rd, Sd, STd)));
+
+        // Security Claims
+
+        claim_UAV1(UAV, Secret, Datad);
+        claim_UAV2(UAV, Secret, c1);
+        claim_UAV3(UAV, Niagree);
+        claim_UAV4(UAV, Nisynch);
+        claim_UAV5(UAV, Alive);
+        claim_UAV6(UAV, Secret, U3);
+    }
+}
+
